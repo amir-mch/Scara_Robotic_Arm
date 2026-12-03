@@ -1,7 +1,7 @@
 from PyQt5.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, 
-    QLineEdit, QSlider, QRadioButton, QButtonGroup, QPushButton, 
-    QGroupBox, QTextEdit, QFrame, QSizePolicy
+    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
+    QLineEdit, QSlider, QRadioButton, QButtonGroup, QPushButton,
+    QGroupBox, QTextEdit, QFrame, QSizePolicy, QCheckBox
 )
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QFont, QColor, QTextCursor, QTextCharFormat
@@ -35,22 +35,22 @@ class PositionPanel(QGroupBox):
         self.target_labels = {}
         
         axis_cfg = [
-            ('X (deg)', '#89b4fa', 360),
-            ('Y (deg)', '#a6e3a1', 360),
-            ('Z (mm)',  '#fab387', 100),
+            ('J1 / X (deg)', '#89b4fa', 0, 360),
+            ('J2 / Elbow (deg)', '#a6e3a1', 0, 360),
+            ('Height Z (mm)', '#fab387', 0, 265),
         ]
         
-        for axis, color, rng in axis_cfg:
+        for axis, color, lo, hi in axis_cfg:
             row = QHBoxLayout()
             
             lbl = QLabel(f"{axis}:  0.00")
-            lbl.setFont(QFont("Consolas", 11, QFont.Bold))
+            lbl.setFont(QFont("Consolas", 10, QFont.Bold))
             lbl.setStyleSheet(f"color: {color};")
-            lbl.setMinimumWidth(150)
+            lbl.setMinimumWidth(165)
             row.addWidget(lbl)
             
             bar = AnimatedProgressBar()
-            bar.setRange(0, int(rng))
+            bar.setRange(int(lo), int(hi))
             bar.setTextVisible(False)
             bar.setFixedHeight(12)
             # Style custom bar color
@@ -155,14 +155,14 @@ class JogPanel(QGroupBox):
         pad = QGridLayout()
         pad.setSpacing(6)
         
-        # We bind button press/release triggers cleanly
-        self.btn_y_up = QPushButton("Y+ (W)")
+        # We bind button press/release triggers cleanly (matches untouched firmware cmd_vel)
+        self.btn_y_up = QPushButton("Z Up (W)")
         self.btn_y_up.setStyleSheet(self._btn_style("#45475a", "#585b70"))
         self.btn_y_up.pressed.connect(lambda: app._jog_start(0, 1, 0))
         self.btn_y_up.released.connect(app._jog_stop)
         pad.addWidget(self.btn_y_up, 0, 1)
         
-        self.btn_x_left = QPushButton("X- (A)")
+        self.btn_x_left = QPushButton("J1- (A)")
         self.btn_x_left.setStyleSheet(self._btn_style("#45475a", "#585b70"))
         self.btn_x_left.pressed.connect(lambda: app._jog_start(-1, 0, 0))
         self.btn_x_left.released.connect(app._jog_stop)
@@ -174,13 +174,13 @@ class JogPanel(QGroupBox):
         self.btn_stop.clicked.connect(app._jog_stop)
         pad.addWidget(self.btn_stop, 1, 1)
         
-        self.btn_x_right = QPushButton("X+ (D)")
+        self.btn_x_right = QPushButton("J1+ (D)")
         self.btn_x_right.setStyleSheet(self._btn_style("#45475a", "#585b70"))
         self.btn_x_right.pressed.connect(lambda: app._jog_start(1, 0, 0))
         self.btn_x_right.released.connect(app._jog_stop)
         pad.addWidget(self.btn_x_right, 1, 2)
         
-        self.btn_y_down = QPushButton("Y- (S)")
+        self.btn_y_down = QPushButton("Z Down (S)")
         self.btn_y_down.setStyleSheet(self._btn_style("#45475a", "#585b70"))
         self.btn_y_down.pressed.connect(lambda: app._jog_start(0, -1, 0))
         self.btn_y_down.released.connect(app._jog_stop)
@@ -188,17 +188,17 @@ class JogPanel(QGroupBox):
         
         layout.addLayout(pad)
         
-        # Z heights buttons row
+        # Elbow (J2) buttons row
         z_row = QHBoxLayout()
         z_row.setSpacing(6)
         
-        self.btn_z_up = QPushButton("Z+ (Q)")
+        self.btn_z_up = QPushButton("J2+ (Q)")
         self.btn_z_up.setStyleSheet(self._btn_style("#45475a", "#585b70"))
         self.btn_z_up.pressed.connect(lambda: app._jog_start(0, 0, 1))
         self.btn_z_up.released.connect(app._jog_stop)
         z_row.addWidget(self.btn_z_up)
         
-        self.btn_z_down = QPushButton("Z- (E)")
+        self.btn_z_down = QPushButton("J2- (E)")
         self.btn_z_down.setStyleSheet(self._btn_style("#45475a", "#585b70"))
         self.btn_z_down.pressed.connect(lambda: app._jog_start(0, 0, -1))
         self.btn_z_down.released.connect(app._jog_stop)
@@ -260,9 +260,9 @@ class JointSpacePanel(QGroupBox):
         self.target_entries = {}
         
         axis_cfg = [
-            ('X_deg', 'X (deg):', 0, 360, 0.0),
-            ('Y_deg', 'Y (deg):', -180, 180, 0.0),
-            ('Z_mm',  'Z (mm):',  0, 100, 0.0),
+            ('J1_deg', 'J1 / X (deg):', 0, 360, 0.0),
+            ('J2_deg', 'J2 / Elbow (deg):', 0, 360, 0.0),
+            ('Height_mm', 'Height Z (mm):', 0, 265, 0.0),
         ]
         
         for key, label_text, lo, hi, default in axis_cfg:
@@ -270,7 +270,7 @@ class JointSpacePanel(QGroupBox):
             
             lbl = QLabel(label_text)
             lbl.setFont(QFont("Segoe UI", 9))
-            lbl.setMinimumWidth(60)
+            lbl.setMinimumWidth(105)
             row.addWidget(lbl)
             
             entry = QLineEdit(str(default))
@@ -321,6 +321,50 @@ class JointSpacePanel(QGroupBox):
         """)
         self.btn_send.clicked.connect(app._send_target)
         layout.addWidget(self.btn_send)
+
+        # Axis Scale Calibration (firmware units per physical degree/mm)
+        scale_lbl = QLabel("Scale Calibration (Home -> Jog 90° -> Click Cal=90°):")
+        scale_lbl.setFont(QFont("Segoe UI", 8))
+        scale_lbl.setStyleSheet("color: #7f849c; padding-top: 4px;")
+        layout.addWidget(scale_lbl)
+
+        scale_row = QHBoxLayout()
+        self.scale_entries = {}
+        for skey, slabel in [('scale_j1', 'Scale J1:'), ('scale_j2', 'Scale J2:'), ('scale_z', 'Scale Z:')]:
+            scale_row.addWidget(QLabel(slabel))
+            se = QLineEdit("1.000")
+            se.setFont(QFont("Consolas", 9))
+            se.setFixedWidth(56)
+            se.setStyleSheet("""
+                QLineEdit {
+                    background-color: #11111b;
+                    color: #cdd6f4;
+                    border: 1px solid #45475a;
+                    border-radius: 4px;
+                    padding: 2px;
+                }
+            """)
+            se.editingFinished.connect(app._on_scale_edited)
+            scale_row.addWidget(se)
+            self.scale_entries[skey] = se
+        layout.addLayout(scale_row)
+
+        cal_btn_row = QHBoxLayout()
+        self.btn_cal_j1 = QPushButton("Cal J1 = 90°")
+        self.btn_cal_j1.setStyleSheet("background-color: #45475a; color: #cdd6f4; border-radius: 5px; padding: 4px;")
+        self.btn_cal_j1.clicked.connect(lambda: app._calibrate_axis_90('j1'))
+        cal_btn_row.addWidget(self.btn_cal_j1)
+
+        self.btn_cal_j2 = QPushButton("Cal J2 = 90°")
+        self.btn_cal_j2.setStyleSheet("background-color: #45475a; color: #cdd6f4; border-radius: 5px; padding: 4px;")
+        self.btn_cal_j2.clicked.connect(lambda: app._calibrate_axis_90('j2'))
+        cal_btn_row.addWidget(self.btn_cal_j2)
+
+        self.btn_cal_z = QPushButton("Cal Z = 100mm")
+        self.btn_cal_z.setStyleSheet("background-color: #45475a; color: #cdd6f4; border-radius: 5px; padding: 4px;")
+        self.btn_cal_z.clicked.connect(app._calibrate_axis_z_100)
+        cal_btn_row.addWidget(self.btn_cal_z)
+        layout.addLayout(cal_btn_row)
         
         self.setLayout(layout)
         
@@ -396,7 +440,7 @@ class CartesianIKPanel(QGroupBox):
         axis_cfg = [
             ('X_mm', 'X (mm):', -350, 350, 0.0),
             ('Y_mm', 'Y (mm):', -350, 350, 0.0),
-            ('Z_mm', 'Z (mm):', 0, 100, 0.0),
+            ('Z_mm', 'Z (mm):', 0, 265, 0.0),
         ]
         
         for key, label_text, lo, hi, default in axis_cfg:
@@ -444,8 +488,22 @@ class CartesianIKPanel(QGroupBox):
         elbow_row.addWidget(self.btn_up)
         elbow_row.addWidget(self.btn_down)
         layout.addLayout(elbow_row)
+
+        # Linear path & reachability row
+        opt_row = QHBoxLayout()
+        self.chk_linear = QCheckBox("Linear Path (Straight Line)")
+        self.chk_linear.setStyleSheet("color: #cdd6f4;")
+        opt_row.addWidget(self.chk_linear)
+
+        self.lbl_reach = QLabel("Reachable")
+        self.lbl_reach.setFont(QFont("Segoe UI", 9, QFont.Bold))
+        self.lbl_reach.setStyleSheet("color: #a6e3a1;")
+        self.lbl_reach.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        opt_row.addWidget(self.lbl_reach)
+        layout.addLayout(opt_row)
         
-        # Apply button
+        # Apply button row
+        btn_row = QHBoxLayout()
         self.btn_apply = QPushButton("⚡  Apply Cartesian Target (IK)")
         self.btn_apply.setFont(QFont("Segoe UI", 9, QFont.Bold))
         self.btn_apply.setStyleSheet("""
@@ -460,7 +518,21 @@ class CartesianIKPanel(QGroupBox):
             QPushButton:pressed { background-color: #94e2d5; }
         """)
         self.btn_apply.clicked.connect(app._send_cartesian_target)
-        layout.addWidget(self.btn_apply)
+        btn_row.addWidget(self.btn_apply, 3)
+
+        self.btn_clear_trail = QPushButton("Clear Trail")
+        self.btn_clear_trail.setStyleSheet("""
+            QPushButton {
+                background-color: #45475a;
+                color: #cdd6f4;
+                border-radius: 6px;
+                padding: 8px;
+            }
+            QPushButton:hover { background-color: #585b70; }
+        """)
+        self.btn_clear_trail.clicked.connect(app.visualizer.clear_trail)
+        btn_row.addWidget(self.btn_clear_trail, 1)
+        layout.addLayout(btn_row)
         
         self.setLayout(layout)
         
@@ -523,7 +595,7 @@ class ServoPanel(QGroupBox):
         
         # Servo 1
         s1_row = QHBoxLayout()
-        s1_row.addWidget(QLabel("Servo 1 Wrist (-90..90):"))
+        s1_row.addWidget(QLabel("Servo 1 Wrist (-90..90) [LIVE]:"))
         self.s1_val = QLabel("0")
         self.s1_val.setFont(QFont("Consolas", 10, QFont.Bold))
         self.s1_val.setStyleSheet("color: #cba6f7;")
@@ -533,7 +605,7 @@ class ServoPanel(QGroupBox):
         self.s1_slider = QSlider(Qt.Horizontal)
         self.s1_slider.setRange(-90, 90)
         self.s1_slider.setValue(0)
-        self.s1_slider.valueChanged.connect(lambda v: self.s1_val.setText(str(v)))
+        self.s1_slider.valueChanged.connect(self._on_s1_changed)
         self.s1_slider.setStyleSheet("""
             QSlider::groove:horizontal { height: 4px; background: #313244; }
             QSlider::handle:horizontal { background: #cba6f7; width: 12px; border-radius: 6px; }
@@ -542,7 +614,7 @@ class ServoPanel(QGroupBox):
         
         # Servo 2
         s2_row = QHBoxLayout()
-        s2_row.addWidget(QLabel("Servo 2 Gripper (0..100):"))
+        s2_row.addWidget(QLabel("Servo 2 Gripper (0..100) [LIVE]:"))
         self.s2_val = QLabel("0")
         self.s2_val.setFont(QFont("Consolas", 10, QFont.Bold))
         self.s2_val.setStyleSheet("color: #cba6f7;")
@@ -552,14 +624,14 @@ class ServoPanel(QGroupBox):
         self.s2_slider = QSlider(Qt.Horizontal)
         self.s2_slider.setRange(0, 100)
         self.s2_slider.setValue(0)
-        self.s2_slider.valueChanged.connect(lambda v: self.s2_val.setText(str(v)))
+        self.s2_slider.valueChanged.connect(self._on_s2_changed)
         self.s2_slider.setStyleSheet("""
             QSlider::groove:horizontal { height: 4px; background: #313244; }
             QSlider::handle:horizontal { background: #cba6f7; width: 12px; border-radius: 6px; }
         """)
         layout.addWidget(self.s2_slider)
         
-        self.btn_set = QPushButton("Set Servos")
+        self.btn_set = QPushButton("Center Wrist (0°) & Open Gripper (0%)")
         self.btn_set.setFont(QFont("Segoe UI", 9, QFont.Bold))
         self.btn_set.setStyleSheet("""
             QPushButton {
@@ -571,10 +643,23 @@ class ServoPanel(QGroupBox):
             }
             QPushButton:hover { background-color: #f5c2e7; }
         """)
-        self.btn_set.clicked.connect(app._send_servos)
+        self.btn_set.clicked.connect(self._reset_servos)
         layout.addWidget(self.btn_set)
         
         self.setLayout(layout)
+
+    def _on_s1_changed(self, v):
+        self.s1_val.setText(str(v))
+        self.app._on_servo_slider_changed(s1=v)
+
+    def _on_s2_changed(self, v):
+        self.s2_val.setText(str(v))
+        self.app._on_servo_slider_changed(s2=v)
+
+    def _reset_servos(self):
+        self.s1_slider.setValue(0)
+        self.s2_slider.setValue(0)
+        self.app._flush_live_servos()
 
 
 class MotorConfigPanel(QGroupBox):
@@ -604,8 +689,8 @@ class MotorConfigPanel(QGroupBox):
         cfg_items = [
             ('Speed X',  8000,  100, 20000),
             ('Accel X',  5000,  100, 15000),
-            ('Speed Y', 12000,  100, 25000),
-            ('Accel Y',  5000,  100, 15000),
+            ('Speed Y', 12000,  100, 15000),
+            ('Accel Y',  5000,  100,  8000),
             ('Speed Z',  8000,  100, 20000),
             ('Accel Z',  5000,  100, 15000),
         ]
@@ -659,6 +744,16 @@ class MotorConfigPanel(QGroupBox):
         layout.addWidget(self.btn_apply)
         
         self.setLayout(layout)
+
+    def _sync_slider(self, txt, slider, lo, hi):
+        try:
+            val = int(float(txt))
+            val = max(int(lo), min(int(hi), val))
+            slider.blockSignals(True)
+            slider.setValue(val)
+            slider.blockSignals(False)
+        except ValueError:
+            pass
 
 
 class ActionPanel(QGroupBox):
@@ -842,6 +937,61 @@ class AutomationLoopPanel(QGroupBox):
         self.progress_lbl.setFont(QFont("Segoe UI", 9))
         self.progress_lbl.setStyleSheet("color: #bac2de;")
         layout.addWidget(self.progress_lbl)
+
+        self.chk_record_servos = QCheckBox("Record & Replay Servos (Keys: R/F Wrist, C/V Gripper)")
+        self.chk_record_servos.setChecked(True)
+        self.chk_record_servos.setStyleSheet("color: #cdd6f4;")
+        layout.addWidget(self.chk_record_servos)
+
+        # In-tab live Wrist & Gripper mini-sliders (synced with ServoPanel)
+        mini_servo_row = QHBoxLayout()
+        mini_servo_row.addWidget(QLabel("Wrist:"))
+        self.mini_s1_slider = QSlider(Qt.Horizontal)
+        self.mini_s1_slider.setRange(-90, 90)
+        self.mini_s1_slider.setValue(0)
+        self.mini_s1_slider.setStyleSheet("""
+            QSlider::groove:horizontal { height: 4px; background: #313244; }
+            QSlider::handle:horizontal { background: #cba6f7; width: 10px; border-radius: 5px; }
+        """)
+        self.mini_s1_val = QLabel("0°")
+        self.mini_s1_val.setFont(QFont("Consolas", 9, QFont.Bold))
+        self.mini_s1_val.setStyleSheet("color: #cba6f7; min-width: 34px;")
+        self.mini_s1_slider.valueChanged.connect(lambda v: (self.mini_s1_val.setText(f"{v}°"), app._on_servo_slider_changed(s1=v)))
+        mini_servo_row.addWidget(self.mini_s1_slider)
+        mini_servo_row.addWidget(self.mini_s1_val)
+
+        mini_servo_row.addWidget(QLabel("Gripper:"))
+        self.mini_s2_slider = QSlider(Qt.Horizontal)
+        self.mini_s2_slider.setRange(0, 100)
+        self.mini_s2_slider.setValue(0)
+        self.mini_s2_slider.setStyleSheet("""
+            QSlider::groove:horizontal { height: 4px; background: #313244; }
+            QSlider::handle:horizontal { background: #cba6f7; width: 10px; border-radius: 5px; }
+        """)
+        self.mini_s2_val = QLabel("0%")
+        self.mini_s2_val.setFont(QFont("Consolas", 9, QFont.Bold))
+        self.mini_s2_val.setStyleSheet("color: #cba6f7; min-width: 34px;")
+        self.mini_s2_slider.valueChanged.connect(lambda v: (self.mini_s2_val.setText(f"{v}%"), app._on_servo_slider_changed(s2=v)))
+        mini_servo_row.addWidget(self.mini_s2_slider)
+        mini_servo_row.addWidget(self.mini_s2_val)
+        layout.addLayout(mini_servo_row)
+
+        spd_row = QHBoxLayout()
+        spd_row.addWidget(QLabel("Playback Speed:"))
+        self.speed_slider = QSlider(Qt.Horizontal)
+        self.speed_slider.setRange(25, 200)
+        self.speed_slider.setValue(100)
+        self.speed_slider.setStyleSheet("""
+            QSlider::groove:horizontal { height: 4px; background: #313244; }
+            QSlider::handle:horizontal { background: #89b4fa; width: 12px; border-radius: 6px; }
+        """)
+        self.speed_val_lbl = QLabel("1.00x")
+        self.speed_val_lbl.setFont(QFont("Consolas", 9, QFont.Bold))
+        self.speed_val_lbl.setStyleSheet("color: #89b4fa; min-width: 44px;")
+        self.speed_slider.valueChanged.connect(lambda v: self.speed_val_lbl.setText(f"{v / 100.0:.2f}x"))
+        spd_row.addWidget(self.speed_slider)
+        spd_row.addWidget(self.speed_val_lbl)
+        layout.addLayout(spd_row)
         
         # Buttons
         btn_row1 = QHBoxLayout()
@@ -869,6 +1019,23 @@ class AutomationLoopPanel(QGroupBox):
         self.stop_loop_btn.clicked.connect(self._stop_loop)
         btn_row2.addWidget(self.stop_loop_btn)
         layout.addLayout(btn_row2)
+
+        btn_row3 = QHBoxLayout()
+        self.save_path_btn = QPushButton("Save Path")
+        self.save_path_btn.setStyleSheet(self._btn_style("#45475a", "#585b70"))
+        self.save_path_btn.clicked.connect(app._save_trajectory)
+        btn_row3.addWidget(self.save_path_btn)
+
+        self.load_path_btn = QPushButton("Load Path")
+        self.load_path_btn.setStyleSheet(self._btn_style("#45475a", "#585b70"))
+        self.load_path_btn.clicked.connect(app._load_trajectory)
+        btn_row3.addWidget(self.load_path_btn)
+
+        self.clear_path_btn = QPushButton("Clear")
+        self.clear_path_btn.setStyleSheet(self._btn_style("#45475a", "#585b70"))
+        self.clear_path_btn.clicked.connect(app._clear_trajectory)
+        btn_row3.addWidget(self.clear_path_btn)
+        layout.addLayout(btn_row3)
         
         self.setLayout(layout)
         
@@ -884,6 +1051,9 @@ class AutomationLoopPanel(QGroupBox):
             QPushButton:hover {{ background-color: {hover}; }}
             QPushButton:disabled {{ background-color: #313244; color: #585b70; }}
         """
+
+    def get_playback_speed(self):
+        return self.speed_slider.value() / 100.0
 
     def _start_learn(self):
         self.app.auto_panel_start_learn()
